@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Live Sports Feed</title>
+	<style>
+		:root {
+			--bg: #0b0f1a;
+			--surface: rgba(255, 255, 255, 0.04);
+			--surface-strong: rgba(255, 255, 255, 0.07);
+			--border: rgba(255, 255, 255, 0.08);
+			--text: #e8eaf0;
+			--muted: #6b7280;
+			--accent: #3b82f6;
+			--accent-glow: rgba(59, 130, 246, 0.35);
+			--good: #22c55e;
+			--warn: #f59e0b;
+			--bad: #ef4444;
+			--shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			min-height: 100vh;
+			font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+			color: var(--text);
+			background:
+				radial-gradient(ellipse 80% 50% at 10% -10%, rgba(59, 130, 246, 0.18), transparent),
+				radial-gradient(ellipse 60% 40% at 90% 110%, rgba(139, 92, 246, 0.14), transparent),
+				var(--bg);
+		}
+
+		.page {
+			width: min(1140px, calc(100% - 32px));
+			margin: 0 auto;
+			padding: 36px 0 56px;
+		}
+
+		.hero {
+			display: grid;
+			gap: 14px;
+			margin-bottom: 32px;
+		}
+
+		.eyebrow {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			letter-spacing: 0.16em;
+			text-transform: uppercase;
+			font-size: 0.7rem;
+			font-weight: 600;
+			color: var(--accent);
+		}
+
+		.eyebrow::before {
+			content: "";
+			display: inline-block;
+			width: 8px;
+			height: 8px;
+			border-radius: 50%;
+			background: var(--accent);
+			box-shadow: 0 0 10px var(--accent-glow);
+			animation: pulse-dot 2s ease infinite;
+		}
+
+		h1 {
+			margin: 0;
+			font-size: clamp(2.2rem, 4vw, 4rem);
+			font-weight: 800;
+			line-height: 1.0;
+			letter-spacing: -0.03em;
+			background: linear-gradient(135deg, #e8eaf0 30%, #6b7fc4);
+			-webkit-background-clip: text;
+			-webkit-text-fill-color: transparent;
+			background-clip: text;
+		}
+
+		.subcopy {
+			max-width: 52ch;
+			color: var(--muted);
+			font-size: 0.95rem;
+			line-height: 1.65;
+		}
+
+		.topbar,
+		.statsbar {
+			display: grid;
+			gap: 12px;
+		}
+
+		.topbar {
+			grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+			margin-bottom: 16px;
+		}
+
+		.statsbar {
+			grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+			margin-bottom: 32px;
+		}
+
+		.panel {
+			border: 1px solid var(--border);
+			border-radius: 16px;
+			padding: 18px 20px;
+			background: var(--surface);
+			backdrop-filter: blur(16px);
+			box-shadow: var(--shadow);
+			transition: border-color 200ms ease;
+		}
+
+		.panel:hover {
+			border-color: rgba(255, 255, 255, 0.14);
+		}
+
+		.panel-label {
+			display: block;
+			margin-bottom: 8px;
+			color: var(--muted);
+			font-size: 0.72rem;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.1em;
+		}
+
+		.panel-value {
+			font-size: 2rem;
+			font-weight: 700;
+			line-height: 1;
+			letter-spacing: -0.02em;
+		}
+
+		.status-pill {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			min-height: 48px;
+			padding: 10px 20px;
+			border-radius: 999px;
+			border: 1px solid transparent;
+			font-size: 0.82rem;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.1em;
+			transition: all 200ms ease;
+		}
+
+		.status-pill::before {
+			content: "";
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: currentColor;
+		}
+
+		.status-pill[data-status="connected"] {
+			background: rgba(34, 197, 94, 0.1);
+			color: var(--good);
+			border-color: rgba(34, 197, 94, 0.22);
+		}
+
+		.status-pill[data-status="connected"]::before {
+			box-shadow: 0 0 8px var(--good);
+			animation: pulse-dot 2s ease infinite;
+		}
+
+		.status-pill[data-status="reconnecting"] {
+			background: rgba(245, 158, 11, 0.1);
+			color: var(--warn);
+			border-color: rgba(245, 158, 11, 0.22);
+		}
+
+		.status-pill[data-status="disconnected"] {
+			background: rgba(239, 68, 68, 0.1);
+			color: var(--bad);
+			border-color: rgba(239, 68, 68, 0.22);
+		}
+
+		.scoreboard {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+			gap: 16px;
+		}
+
+		.scorecard {
+			position: relative;
+			overflow: hidden;
+			border: 1px solid var(--border);
+			border-radius: 20px;
+			padding: 20px;
+			background: var(--surface-strong);
+			box-shadow: var(--shadow);
+			transition: border-color 200ms ease, transform 200ms ease;
+			animation: card-enter 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+		}
+
+		.scorecard:hover {
+			border-color: rgba(255, 255, 255, 0.14);
+			transform: translateY(-2px);
+		}
+
+		.scorecard::before {
+			content: "";
+			position: absolute;
+			top: 0;
+			left: 0;
+			right: 0;
+			height: 1px;
+			background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.5), transparent);
+		}
+
+		.scorecard-header,
+		.scorecard-footer,
+		.team-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+
+		.scorecard-header {
+			margin-bottom: 20px;
+		}
+
+		.scorecard-id {
+			font-size: 0.72rem;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.12em;
+			color: var(--accent);
+			background: rgba(59, 130, 246, 0.12);
+			padding: 3px 10px;
+			border-radius: 999px;
+			border: 1px solid rgba(59, 130, 246, 0.2);
+		}
+
+		.scorecard-clock {
+			font-size: 0.78rem;
+			color: var(--muted);
+			letter-spacing: 0.06em;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.scorecard-footer {
+			margin-top: 14px;
+			padding-top: 12px;
+			border-top: 1px solid var(--border);
+		}
+
+		.team-row {
+			padding: 10px 0;
+			border-top: 1px solid rgba(255, 255, 255, 0.04);
+			font-size: 1rem;
+			font-weight: 500;
+		}
+
+		.team-row:first-of-type {
+			border-top: 0;
+		}
+
+		.team-name {
+			color: var(--text);
+		}
+
+		.team-score {
+			min-width: 2.5ch;
+			font-size: 2.4rem;
+			font-weight: 800;
+			line-height: 1;
+			letter-spacing: -0.04em;
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.score-flash {
+			animation: score-flash 500ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		@keyframes score-flash {
+			0% {
+				color: var(--accent);
+				text-shadow: 0 0 20px var(--accent-glow);
+				transform: scale(1);
+			}
+			40% {
+				color: #93c5fd;
+				text-shadow: 0 0 30px var(--accent-glow);
+				transform: scale(1.22);
+			}
+			100% {
+				color: var(--text);
+				text-shadow: none;
+				transform: scale(1);
+			}
+		}
+
+		@keyframes card-enter {
+			from {
+				opacity: 0;
+				transform: translateY(24px) scale(0.97);
+			}
+			to {
+				opacity: 1;
+				transform: translateY(0) scale(1);
+			}
+		}
+
+		@keyframes pulse-dot {
+			0%, 100% { opacity: 1; }
+			50% { opacity: 0.4; }
+		}
+
+		@media (max-width: 640px) {
+			.page {
+				padding-top: 24px;
+			}
+
+			h1 {
+				font-size: 2rem;
+			}
+
+			.panel-value {
+				font-size: 1.6rem;
+			}
+
+			.team-score {
+				font-size: 2rem;
+			}
+		}
+	</style>
+</head>
+<body>
+	<main class="page">
+		<section class="hero">
+			<span class="eyebrow">Real-Time SSE Sports Feed</span>
+			<h1>Multiplexed live scores, one stream per browser.</h1>
+			<p class="subcopy">The dashboard subscribes to active games, renders immediate initial state, then stays in sync with live score updates and service metrics.</p>
+		</section>
+
+		<section class="topbar">
+			<div class="panel">
+				<span class="panel-label">Connection</span>
+				<div class="status-pill" data-testid="connection-status" data-status="reconnecting">Reconnecting</div>
+			</div>
+		</section>
+
+		<section class="statsbar">
+			<div class="panel">
+				<span class="panel-label">Connected Clients</span>
+				<strong class="panel-value" data-testid="connected-clients">0</strong>
+			</div>
+			<div class="panel">
+				<span class="panel-label">Events / Second</span>
+				<strong class="panel-value" data-testid="events-per-second">0</strong>
+			</div>
+			<div class="panel">
+				<span class="panel-label">Dropped Events</span>
+				<strong class="panel-value" data-testid="dropped-events">0</strong>
+			</div>
+		</section>
+
+		<section class="scoreboard" data-testid="scoreboard"></section>
+	</main>
+
+	<script src="app.js"></script>
+</body>
+</html>
